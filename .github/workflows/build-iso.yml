@@ -21,6 +21,9 @@ jobs:
   build-iso:
     name: Build Well-ROXX-OS.iso (x86_64 UEFI + Legacy BIOS)
     runs-on: ubuntu-latest
+    container:
+      image: ubuntu:latest
+      options: --user root
     timeout-minutes: 120
 
     steps:
@@ -96,3 +99,4 @@ jobs:
           files: |
             output/Well-ROXX-OS.iso
             output/SHA256SUMS.txt
+            
