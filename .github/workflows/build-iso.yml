@@ -1,0 +1,98 @@
+name: Build Well ROXX OS ISO
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional GitHub Release tag (leave blank for Artifact-only build)'
+        required: false
+        default: ''
+  push:
+    branches:
+      - main
+    paths:
+      - 'build-iso.sh'
+      - '.github/workflows/build-iso.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-iso:
+    name: Build Well-ROXX-OS.iso (x86_64 UEFI + Legacy BIOS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Free Runner Disk Space
+        run: |
+          echo "=== Disk Space Before Cleanup ==="
+          df -h /
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /opt/hostedtoolcache/CodeQL
+          sudo rm -rf /usr/local/share/boost
+          sudo docker image prune -af || true
+          echo "=== Disk Space After Cleanup ==="
+          df -h /
+
+      - name: Install ISO Build Dependencies
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            debootstrap \
+            debian-archive-keyring \
+            squashfs-tools \
+            xorriso \
+            isolinux \
+            syslinux-common \
+            grub-pc-bin \
+            grub-efi-amd64-bin \
+            mtools \
+            dosfstools \
+            imagemagick \
+            fonts-dejavu-core \
+            rsync \
+            ca-certificates
+
+      - name: Build Bootable Well-ROXX-OS.iso
+        run: |
+          chmod +x build-iso.sh
+          sudo ./build-iso.sh
+
+      - name: Verify ISO and Generate SHA256 Checksum
+        run: |
+          ls -lh output/Well-ROXX-OS.iso
+          (cd output && sha256sum Well-ROXX-OS.iso > SHA256SUMS.txt)
+          cat output/SHA256SUMS.txt
+
+      - name: Upload Well-ROXX-OS.iso Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Well-ROXX-OS-amd64-ISO
+          path: |
+            output/Well-ROXX-OS.iso
+            output/SHA256SUMS.txt
+          retention-days: 30
+          compression-level: 0
+
+      - name: Publish GitHub Release (Optional Tag)
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.release_tag != '' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag }}
+          name: "Well ROXX OS ${{ github.event.inputs.release_tag }}"
+          body: |
+            ## Well ROXX OS — Bootable x86_64 PC Image
+            - **Hybrid Boot**: UEFI (GRUB2 x86_64-efi) & Legacy BIOS (ISOLINUX)
+            - **Desktop**: XFCE4 Dark Theme with bottom taskbar
+            - **Installer**: Calamares GUI (Live Try mode + Dual-Boot alongside Windows + Full Disk)
+            - **Flash to USB**: Use Rufus, Ventoy, or balenaEtcher.
+          files: |
+            output/Well-ROXX-OS.iso
+            output/SHA256SUMS.txt
