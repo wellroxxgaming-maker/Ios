@@ -68,7 +68,7 @@ jobs:
       - name: Verify ISO and Generate SHA256 Checksum
         run: |
           ls -lh output/Well-ROXX-OS.iso
-          (cd output && sha256sum Well-ROXX-OS.iso > SHA256SUMS.txt)
+          (cd output && sudo sha256sum Well-ROXX-OS.iso > SHA256SUMS.txt)
           cat output/SHA256SUMS.txt
 
       - name: Upload Well-ROXX-OS.iso Artifact
